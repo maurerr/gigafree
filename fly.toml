@@ -1,0 +1,40 @@
+# Fly.io deploy for gigafree. See DEPLOY-FLY.md.
+# The app name must be globally unique on Fly; `fly launch` will offer
+# to rename it if this one is taken.
+app = "gigafree-maurerr"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  GIGAFREE_ADDR = ":8080"
+  GIGAFREE_DEFAULT_MODEL = "deepseek-v4.1-flash"
+  # Persist install identity/token on the volume (see [mounts]).
+  GIGAFREE_GATEWAY_STATE = "/data/gateway"
+  GIGAFREE_REQUEST_LIMIT = "500"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Always-on: cold starts re-register with the gateway, which is slow/flaky.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "40s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+# Persistent state (install key/token, machine id, session affinity).
+[mounts]
+  source = "gigafree_data"
+  destination = "/data"
+
+# Smallest machine; gigafree idles in a few tens of MB.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
