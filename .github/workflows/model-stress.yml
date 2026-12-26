@@ -19,7 +19,6 @@ jobs:
     env:
       GIGAFREE_ADDR: 127.0.0.1:18080
       GIGAFREE_API_KEY: ci-local-test-key
-      GIGAFREE_GATEWAY_STATE: ${{ runner.temp }}/gigafree-gateway
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -27,6 +26,8 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Build and start proxy
+        env:
+          GIGAFREE_GATEWAY_STATE: ${{ runner.temp }}/gigafree-gateway
         run: |
           go build -o /tmp/gigafree ./cmd/gigafree
           /tmp/gigafree > /tmp/gigafree.log 2>&1 &
