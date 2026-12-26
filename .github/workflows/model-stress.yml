@@ -19,7 +19,7 @@ jobs:
     env:
       GIGAFREE_ADDR: 127.0.0.1:18080
       GIGAFREE_API_KEY: ci-local-test-key
-      GIGAFREE_GATEWAY_STATE: off
+      GIGAFREE_GATEWAY_STATE: ${{ runner.temp }}/gigafree-gateway
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
