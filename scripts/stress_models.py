@@ -4,6 +4,7 @@
 import concurrent.futures
 import json
 import os
+import urllib.error
 import urllib.request
 
 BASE = "http://127.0.0.1:18080/v1/chat/completions"
@@ -43,7 +44,14 @@ def run_case(model, kind, iteration):
             "Content-Type": "application/json",
         },
     )
-    with urllib.request.urlopen(request, timeout=300) as response:
+    try:
+        response = urllib.request.urlopen(request, timeout=300)
+    except urllib.error.HTTPError as exc:
+        # The OpenAI error envelope includes the upstream failure; the default
+        # HTTPError representation only reports the status code.
+        body = exc.read(4096).decode("utf-8", errors="replace")
+        raise RuntimeError(f"HTTP {exc.code}: {body}") from exc
+    with response:
         body = response.read().decode()
         if streaming:
             events = []
