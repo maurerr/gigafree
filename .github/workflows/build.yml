@@ -1,0 +1,54 @@
+name: Build binaries
+
+on:
+  push:
+    branches:
+      - fix/http1-alpn
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go vet ./...
+      - run: go test ./...
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        goarch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build gigafree-<last-5-sha>-linux-${{ matrix.goarch }}
+        id: build
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          name="gigafree-${GITHUB_SHA: -5}-linux-${GOARCH}"
+          echo "name=${name}" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          go build -trimpath -ldflags "-s -w" -o "dist/${name}" ./cmd/gigafree
+          cd dist && sha256sum "${name}" > "${name}.sha256"
+          ls -lh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: dist/
+          if-no-files-found: error
