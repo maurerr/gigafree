@@ -7,6 +7,13 @@ An OpenAI-compatible proxy for GigaChat, written in Go. Supports `gigachat-4`, `
 >
 > For additional isolation, consider running GigaFree in a virtual machine. A virtual machine does not prevent the gateway from receiving your requests or guarantee security.
 
+## Contents
+
+- [Getting started](#getting-started)
+  - [Experimental variation: Electron gateway transport](#experimental-variation-electron-gateway-transport)
+- [Gateway client admission](#gateway-client-admission)
+- [OpenCode](#opencode)
+
 ## Getting started
 
 Requires Go 1.19 or later.
@@ -29,6 +36,33 @@ go build -o bin/gigafree ./cmd/gigafree
 ```
 
 The example API address is `http://127.0.0.1:8081/v1`. The `.env` file is loaded from the working directory; existing environment variables take precedence. Run `go test ./...` to test the project.
+
+### Experimental variation: Electron gateway transport
+
+**Experimental:** On Linux, Electron can be used as an alternative network
+transport for gateway requests. It runs the Chromium network stack in a separate
+headless process; it is not Cronet. The default Go/uTLS transport remains
+unchanged. This mode requires Node.js 22.12 or later, npm and Electron's Linux
+runtime libraries. `make install-electron` installs the pinned Electron runtime
+locally without requiring a system-wide Electron installation.
+
+```bash
+make install-electron
+go build -o bin/gigafree ./cmd/gigafree
+GIGAFREE_GATEWAY_TRANSPORT=electron ./bin/gigafree
+```
+
+By default the executable is looked up at
+`tools/electron/node_modules/.bin/electron` relative to the working directory.
+Set `GIGAFREE_ELECTRON_BIN` to an absolute path when running elsewhere. The
+sidecar uses a private Unix socket, stops when GigaFree exits, and uses the
+configured `GIGAFREE_GATEWAY_PROXY` (`off` selects a direct connection).
+Electron may need additional system libraries and a usable Chromium sandbox.
+This transport is experimental; gateway and proxy compatibility are not
+guaranteed. The `Model stress test` workflow runs separate jobs for the default
+and Electron transports, exercising model responses, streaming and tool calls
+against the live gateway every two hours. Live results depend on gateway
+availability and quotas. Scheduled GitHub Actions runs use the default branch.
 
 ## Gateway client admission
 

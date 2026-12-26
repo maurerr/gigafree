@@ -40,6 +40,16 @@ func main() {
 			Logger:       logger,
 			Debug:        cfg.Debug,
 		})
+		switch os.Getenv("GIGAFREE_GATEWAY_TRANSPORT") {
+		case "", "utls":
+		case "electron":
+			if err := gw.EnableElectron(os.Getenv("GIGAFREE_ELECTRON_BIN")); err != nil {
+				logger.Fatalf("gateway: Electron transport: %v", err)
+			}
+			defer gw.Close()
+		default:
+			logger.Fatal("gateway: GIGAFREE_GATEWAY_TRANSPORT must be utls or electron")
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 		if _, err := gw.Token(ctx, false); err != nil {
 			logger.Printf("gateway: first registration failed (will retry on demand): %v", err)
