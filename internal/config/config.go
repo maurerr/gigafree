@@ -67,6 +67,8 @@ type Config struct {
 	// GatewayState is the directory holding the install identity. Empty means
 	// no persistence.
 	GatewayState string
+	// GatewayProxy is the HTTPS CONNECT proxy for gateway traffic.
+	GatewayProxy string
 	// GatewayVersion is reported to the gateway as the client version.
 	GatewayVersion string
 	// RequestLimit is the maximum number of requests allowed before auto-rotating
@@ -160,6 +162,7 @@ func Load() (*Config, error) {
 		}
 	case "gateway":
 		cfg.GatewayVersion = envDual("GIGAFREE_GATEWAY_VERSION", "GIGAPROXY_GATEWAY_VERSION", gateway.DefaultVersion)
+		cfg.GatewayProxy = envDual("GIGAFREE_GATEWAY_PROXY", "GIGAPROXY_GATEWAY_PROXY", gateway.DefaultProxy)
 		if limitStr := envDual("GIGAFREE_REQUEST_LIMIT", "GIGAPROXY_REQUEST_LIMIT", ""); limitStr != "" {
 			if v, err := strconv.Atoi(limitStr); err == nil && v > 0 {
 				cfg.RequestLimit = v

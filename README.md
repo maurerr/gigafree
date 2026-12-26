@@ -1,6 +1,6 @@
 # GigaFree
 
-An OpenAI-compatible proxy for GigaChat, written in Go. Supports `gigachat-4`, `gigachat-3.5-ultra`, and `deepseek-v4.1-flash` (limited), streaming responses, and tool calls. By default, it uses a third-party gateway; its availability and terms are determined by its operator.
+An OpenAI-compatible proxy for GigaChat, written in Go. Supports `gigachat-4`, `gigachat-3.5-ultra`, and `deepseek-v4.1-flash`, streaming responses, and tool calls. By default, it uses a third-party gateway; its availability and terms are determined by its operator.
 
 > [!WARNING]
 > **Third-party API disclaimer:** GigaFree is not affiliated with or responsible for `gigatool.app` or its operators. The gateway is an independent third-party service; its availability, security, privacy practices, and terms are outside this project's control. Requests and their contents are sent to the configured gateway. Use it at your own discretion and do not send sensitive information unless you trust the service.
@@ -73,7 +73,7 @@ Then add this provider to your existing `~/.config/opencode/opencode.json` (or p
           "limit": { "context": 261120, "output": 32000 }
         },
         "deepseek-v4.1-flash": {
-          "name": "DeepSeek V4.1 Flash (limited)",
+          "name": "DeepSeek V4.1 Flash",
           "limit": { "context": 632000, "output": 32000 }
         }
       }

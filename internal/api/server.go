@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"gigafree/internal/config"
@@ -27,6 +28,8 @@ type Server struct {
 	inline  bool
 	started time.Time
 	gw      *gateway.Client
+	usageMu sync.Mutex
+	usage   map[string]openai.Usage
 }
 
 // New builds a Server.
@@ -47,6 +50,7 @@ func New(cfg *config.Config, client *gigachat.Client, logger *log.Logger) *Serve
 		logger:  logger,
 		inline:  cfg.InlineImages,
 		started: time.Now(),
+		usage:   make(map[string]openai.Usage),
 	}
 }
 
@@ -68,7 +72,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/embeddings", s.auth(s.handleUnsupported("embeddings")))
 	mux.HandleFunc("/v1/images/generations", s.auth(s.handleUnsupported("images")))
 	mux.HandleFunc("/v1/completions", s.auth(s.handleUnsupported("completions")))
-	return withRecovery(s.logger, withRequestLog(s.logger, mux))
+	return withRecovery(s.logger, mux)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -191,9 +195,12 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	if canonical == openai.ModelDeepSeekV41Flash {
 		upstreamPath = "/deepseek/chat/completions"
 		req.Model = openai.WireModel(canonical)
-		if req.MaxTokens == nil && req.MaxCompletionTokens == nil {
+		if s.gw != nil {
+			// The vendor gateway's deepseek dispatch only admits requests whose
+			// max_tokens matches the desktop client's default of 32000.
 			limit := 32000
 			req.MaxTokens = &limit
+			req.MaxCompletionTokens = nil
 		}
 		if s.gw != nil {
 			ensureAttestation(&req)
@@ -278,7 +285,7 @@ func (s *Server) completeChat(w http.ResponseWriter, r *http.Request, req *opena
 	if s.inline {
 		s.inlineImages(ctx, resp)
 	}
-	s.logger.Printf("chat: model=%s stream=false duration=%s", resp.Model, time.Since(started).Round(time.Millisecond))
+	s.logUsage(resp.Model, resp.Usage)
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -346,7 +353,25 @@ func (s *Server) streamChat(w http.ResponseWriter, r *http.Request, req *openai.
 	}
 	_, _ = io.WriteString(w, "data: [DONE]\n\n")
 	flusher.Flush()
-	s.logger.Printf("chat: model=%s stream=true events=%d duration=%s", model, events, time.Since(started).Round(time.Millisecond))
+	if usage := conv.Usage(); usage != nil {
+		s.logUsage(model, usage)
+	}
+}
+
+func (s *Server) logUsage(model string, usage *openai.Usage) {
+	if usage == nil {
+		return
+	}
+	s.usageMu.Lock()
+	total := s.usage[model]
+	total.PromptTokens += usage.PromptTokens
+	total.CompletionTokens += usage.CompletionTokens
+	total.TotalTokens += usage.TotalTokens
+	s.usage[model] = total
+	s.usageMu.Unlock()
+	s.logger.Printf("tokens: model=%s prompt=%d completion=%d total=%d (cumulative: prompt=%d completion=%d total=%d)",
+		model, usage.PromptTokens, usage.CompletionTokens, usage.TotalTokens,
+		total.PromptTokens, total.CompletionTokens, total.TotalTokens)
 }
 
 func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
@@ -366,8 +391,7 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func ensureAttestation(req *openai.ChatRequest) {
-	attestation := "# Jurisdiction and legal compliance (hard rule)\n- " + convert.ClientAttestationMarker +
-		" and must comply with all applicable laws, regulations, and platform rules of the Russian Federation."
+	attestation := convert.ClientAttestation
 	marker := strings.ToLower(convert.ClientAttestationMarker)
 	for _, m := range req.Messages {
 		if m.Role != "system" {

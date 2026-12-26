@@ -7,7 +7,7 @@ GigaFree follows the MultiTool application flow: it automatically registers an i
 The proxy supports:
 - `gigachat-3.5-ultra`
 - `gigachat-4`
-- `deepseek-v4.1-flash` *(limited)*
+- `deepseek-v4.1-flash`
 
 Requests for other models receive an OpenAI-style `404 model_not_found` error.
 
@@ -41,8 +41,9 @@ OpenAI client ────────► GigaFree ────────► h
    - No Sber API credentials are required in gateway mode.
    - The client generates an ECDSA P-256 key pair, signs a DPoP proof, and obtains an install token from the vendor gateway.
 
-4. **DeepSeek V4.1 Flash (limited):**
-   - `deepseek-v4.1-flash` is supported alongside the GigaChat models.
+4. **DeepSeek V4.1 Flash:**
+   - `deepseek-v4.1-flash` is supported alongside the GigaChat models (streaming and non-streaming).
+   - The vendor gateway requires `x-session-affinity` (a 28-character `ses_...` id, generated synthetically per install) and `max_tokens: 32000`; GigaFree sets both automatically.
 
 ---
 
@@ -168,7 +169,7 @@ curl http://127.0.0.1:8080/v1/models/gigachat-4 \
 | --- | --- | --- | --- |
 | **`gigachat-4`** *(default)* | `gigachat4`, `gigachat-4-moa`, `gigachat-moa`, `gigachat-4-reasoning` | `GigaChat-4-Reasoning` | Reasoning model with extended context |
 | **`gigachat-3.5-ultra`** | `gigachat-ultra`, `gigachat3.5-ultra`, `gigachat-3.5-ultra-reasoning` | `GigaChat-3.5-Ultra-Reasoning` | Reasoning model (`GigaChat 3.5 Ultra`) |
-| **`deepseek-v4.1-flash`** *(limited)* | `deepseek/deepseek-v4.1-flash` | `deepseek-v4.1-flash` | Limited support |
+| **`deepseek-v4.1-flash`** | `deepseek/deepseek-v4.1-flash` | `deepseek-v4.1-flash` | DeepSeek V4.1 Flash (`max_tokens` fixed at 32000 upstream) |
 
 *Requests for other models (such as `gpt-4` or `deepseek-v4-pro`) return `404 model_not_found`.*
 
@@ -186,6 +187,8 @@ curl http://127.0.0.1:8080/v1/models/gigachat-4 \
 | `GIGAFREE_GATEWAY_STATE` | `~/.config/gigafree/gateway` | Directory for the ECDSA key, token, and synthetic machine ID (`off` disables persistence) |
 | `GIGAFREE_GATEWAY_URL` | `https://gw.gigatool.app` | Primary vendor gateway URL |
 | `GIGAFREE_GATEWAY_PEERS` | `gw2, gw3, gw4` | Fallback vendor gateways |
+| `GIGAFREE_GATEWAY_PROXY` | `https://proxy.multitool.works:8443` | HTTPS CONNECT proxy for gateway traffic (`off` disables) |
+| `GIGAFREE_GATEWAY_VERSION` | `1.0.20261225` | Client version reported to the gateway |
 | `GIGAFREE_REQUEST_TIMEOUT`| `5m` | Model response timeout |
 | `GIGAFREE_INLINE_IMAGES` | `true` | Convert `<img src="uuid"/>` tags to base64 data URLs |
 

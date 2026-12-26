@@ -302,3 +302,7 @@ func (s *StreamConverter) Finalize() []openai.Chunk {
 		Usage:   s.usage,
 	}}
 }
+
+func (s *StreamConverter) Usage() *openai.Usage {
+	return s.usage
+}

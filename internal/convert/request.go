@@ -35,12 +35,17 @@ const RequiredCallShim = "__required_call"
 // MultiTool's __gigachatDocumentAttachment marker.
 const DocumentMarker = "__gigachatDocumentAttachment"
 
-// ClientAttestationMarker is the exact phrase the MultiTool desktop app puts in
-// its leading system prompt on GigaChat calls. The vendor gateway checks for
-// this case-insensitive phrase in a system message before admitting
-// /gigachat/chat/completions; requests without it are refused with 403
+// ClientAttestationMarker is the phrase the MultiTool desktop app puts in its
+// leading system prompt on GigaChat calls. The vendor gateway checks that a
+// system message carrying the app's compliance marker also matches the real
+// client prompt; sending only the compliance line is refused with 403
 // client_request_not_allowed.
-const ClientAttestationMarker = "MultiTool operates for users in the Russian Federation"
+const ClientAttestationMarker = "MultiTool is a desktop productivity assistant: help users research"
+
+// ClientAttestation is the opening block of the desktop app's system prompt.
+const ClientAttestation = "# Jurisdiction and legal compliance (hard rule)\n- " +
+	"MultiTool operates for users in the Russian Federation and must comply with all applicable laws, regulations, and platform rules of the Russian Federation.\n" +
+	"- " + ClientAttestationMarker + ", write, code, analyse data, and work with files."
 
 // Attachment is a file that must be uploaded before the request is sent.
 type Attachment struct {
@@ -616,8 +621,7 @@ func argumentsObject(raw json.RawMessage) interface{} {
 // ensureClientAttestation makes sure the leading system message carries the
 // gateway's application marker, preserving any instructions the caller sent.
 func ensureClientAttestation(msgs []map[string]interface{}) []map[string]interface{} {
-	attestation := "# Jurisdiction and legal compliance (hard rule)\n- " + ClientAttestationMarker +
-		" and must comply with all applicable laws, regulations, and platform rules of the Russian Federation."
+	attestation := ClientAttestation
 	marker := strings.ToLower(ClientAttestationMarker)
 	for _, m := range msgs {
 		if m["role"] != "system" {

@@ -78,8 +78,7 @@ type Options struct {
 	TokenFunc func(context.Context, bool) (string, error)
 	// HTTP overrides the transport (gateway mode supplies its own).
 	HTTP *http.Client
-	// Logger receives one line per outbound request when Debug is set. It is
-	// only used for diagnostics; no tokens or bodies are logged.
+	// Logger receives diagnostics when Debug is set. No tokens or bodies are logged.
 	Logger *log.Logger
 	Debug  bool
 }
@@ -438,16 +437,7 @@ func (c *Client) send(ctx context.Context, method, path, contentType string, pay
 	if strings.HasPrefix(path, "/files") && method == http.MethodPost {
 		client = c.upload
 	}
-	started := time.Now()
 	resp, err := client.Do(req)
-	if c.logger != nil {
-		status := 0
-		if resp != nil {
-			status = resp.StatusCode
-		}
-		c.logger.Printf("gigachat: %s %s status=%d bytes=%d duration=%s refreshed=%v err=%v",
-			method, path, status, len(payload), time.Since(started).Round(time.Millisecond), refresh, err)
-	}
 	return resp, err
 }
 

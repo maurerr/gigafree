@@ -3,6 +3,7 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,10 +34,10 @@ func DefaultURL() string { return DefaultBases[0] }
 func DefaultPeers() string { return strings.Join(DefaultBases[1:], ",") }
 
 // DefaultVersion is the client version the app reports (SOURCE_VERSION in the
-// 2026-12-22 bundle, also published as desktopProductionVersion by /health).
+// 2026-12-25 bundle, also published as desktopProductionVersion by /health).
 // The gateway uses it for admission decisions; older versions are refused on
 // model endpoints.
-const DefaultVersion = "1.0.20261222"
+const DefaultVersion = "1.0.20261225"
 
 // ChatUserAgent is the User-Agent the desktop app uses for GigaChat model
 // requests. The gateway's model admission check requires this prefix on
@@ -65,6 +66,9 @@ type Options struct {
 	Timeout      time.Duration
 	Logger       *log.Logger
 	Debug        bool
+	// Proxy is the HTTPS CONNECT proxy used for gateway traffic. Empty selects
+	// DefaultProxy for vendor hosts; "off" forces a direct connection.
+	Proxy string
 }
 
 // Client registers and renews a per-install gateway token.
@@ -75,6 +79,7 @@ type Client struct {
 	ua       string
 	platform string
 	logger   *log.Logger
+	proxy    string
 	http     *http.Client
 	reg      *http.Client
 
@@ -111,6 +116,7 @@ func New(opts Options) *Client {
 		platform:     platform,
 		logger:       opts.Logger,
 		requestLimit: opts.RequestLimit,
+		proxy:        opts.Proxy,
 	}
 	if cntStr := c.readState("request_count"); cntStr != "" {
 		if cnt, err := strconv.Atoi(cntStr); err == nil && cnt >= 0 {
@@ -124,7 +130,12 @@ func New(opts Options) *Client {
 		}
 	}
 	plain := http.DefaultTransport.(*http.Transport).Clone()
-	tr := &transport{c: c, base: plain}
+	clientTransport := plain.Clone()
+	clientTransport.DisableCompression = true
+	clientTransport.ForceAttemptHTTP2 = false
+	clientTransport.TLSNextProto = make(map[string]func(string, *tls.Conn) http.RoundTripper)
+	clientTransport.DialTLSContext = c.dialTLSContext
+	tr := &transport{c: c, base: clientTransport}
 	c.http = &http.Client{Transport: tr}
 	// Registration must not go through the auth transport: Token() holds the
 	// mutex while registering, so the transport's own Token() call would
@@ -222,6 +233,7 @@ func (c *Client) RotateIdentity(ctx context.Context) (string, error) {
 	c.clearState("device_id")
 	c.clearState("attest_at")
 	c.clearState("request_count")
+	c.clearState("session_affinity")
 
 	c.mu.Lock()
 	c.token = ""
@@ -575,9 +587,6 @@ func (c *Client) sendRegister(ctx context.Context, path string, body []byte, kp 
 		if proof != "" {
 			req.Header.Set("DPoP", proof)
 		}
-		if c.logger != nil {
-			c.logger.Printf("gateway: POST %s%s", base, path)
-		}
 		resp, err := c.reg.Do(req)
 		if err != nil {
 			lastErr = err
@@ -635,6 +644,9 @@ func (c *Client) setCommonHeaders(req *http.Request, auth bool) {
 	req.Header.Set("x-multitool-referrals", "1")
 	req.Header.Set("x-multitool-gera-capability", "desktop-v1")
 	req.Header.Set("x-gigatool-caps", "directory")
+	req.Header.Set("accept-language", "*")
+	req.Header.Set("sec-fetch-mode", "cors")
+	req.Header.Set("accept-encoding", "br, gzip, deflate")
 	if c.ua != "" {
 		req.Header.Set("User-Agent", c.ua)
 	}
@@ -722,9 +734,22 @@ func (t *transport) attempt(req *http.Request, base string) (*http.Response, err
 	if strings.HasPrefix(r.URL.Path, "/deepseek/") {
 		r.Header.Set("User-Agent", "opencode/local ai-sdk/provider-utils/4.0.23 runtime/node.js/24")
 		r.Header.Set("x-multitool-drain-v1", strings.ReplaceAll(newUUID(), "-", ""))
+		if !validSessionAffinity(r.Header.Get("x-session-affinity")) {
+			r.Header.Set("x-session-affinity", t.c.sessionAffinity())
+		}
 	}
-	if t.c.logger != nil {
-		t.c.logger.Printf("gateway: %s %s", r.Method, r.URL.Path)
+	// Model endpoints expect client-shaped dispatch identifiers.
+	if r.Method == http.MethodPost && (strings.HasPrefix(r.URL.Path, "/gigachat/") || strings.HasPrefix(r.URL.Path, "/deepseek/")) {
+		if r.Header.Get("x-gigatool-request-id") == "" {
+			r.Header.Set("x-gigatool-request-id", "req_"+strings.ReplaceAll(newUUID(), "-", "")[:24])
+		}
+		if r.Header.Get("x-multitool-dispatch-id") == "" {
+			r.Header.Set("x-multitool-dispatch-id", strings.ReplaceAll(newUUID(), "-", ""))
+			r.Header.Set("x-multitool-resume", "1")
+		}
+		if r.Header.Get("X-Request-ID") == "" {
+			r.Header.Set("X-Request-ID", newUUID())
+		}
 	}
 	return t.base.RoundTrip(r)
 }

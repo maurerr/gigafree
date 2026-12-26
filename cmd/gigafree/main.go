@@ -33,6 +33,7 @@ func main() {
 		gw = gateway.New(gateway.Options{
 			Bases:        cfg.GatewayBases,
 			StateDir:     cfg.GatewayState,
+			Proxy:        cfg.GatewayProxy,
 			Version:      cfg.GatewayVersion,
 			UserAgent:    cfg.UserAgent,
 			RequestLimit: cfg.RequestLimit,
