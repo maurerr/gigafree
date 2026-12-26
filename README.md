@@ -59,9 +59,9 @@ sidecar uses a private Unix socket, stops when GigaFree exits, and uses the
 configured `GIGAFREE_GATEWAY_PROXY` (`off` selects a direct connection).
 Electron may need additional system libraries and a usable Chromium sandbox.
 This transport is experimental; gateway and proxy compatibility are not
-guaranteed. The `Experimental Electron model stress test` workflow separately
-tests the Electron transport and exercises model responses, streaming and tool
-calls against the live gateway every two hours. Live results depend on gateway
+guaranteed. The `Model stress test` workflow runs separate jobs for the default
+and Electron transports, exercising model responses, streaming and tool calls
+against the live gateway every two hours. Live results depend on gateway
 availability and quotas. Scheduled GitHub Actions runs use the default branch.
 
 ## Gateway client admission
