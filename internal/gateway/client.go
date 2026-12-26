@@ -134,6 +134,13 @@ func New(opts Options) *Client {
 	clientTransport.DisableCompression = true
 	clientTransport.ForceAttemptHTTP2 = false
 	clientTransport.TLSNextProto = make(map[string]func(string, *tls.Conn) http.RoundTripper)
+	// Pin ALPN to http/1.1. Without an explicit TLSClientConfig, Go still
+	// offers h2 in the ClientHello even with HTTP/2 disabled above; when
+	// the transport dials TLS itself (e.g. ProxyFromEnvironment is set, so
+	// DialTLSContext is bypassed) a gateway that selects h2 then speaks
+	// HTTP/2 to an HTTP/1.x parser ("malformed HTTP response" SETTINGS
+	// frame). The uTLS path already offers only http/1.1.
+	clientTransport.TLSClientConfig = &tls.Config{NextProtos: []string{"http/1.1"}}
 	clientTransport.DialTLSContext = c.dialTLSContext
 	tr := &transport{c: c, base: clientTransport}
 	c.http = &http.Client{Transport: tr}
