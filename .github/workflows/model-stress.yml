@@ -1,0 +1,45 @@
+name: Model stress test
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-stress
+  cancel-in-progress: false
+
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GIGAFREE_ADDR: 127.0.0.1:18080
+      GIGAFREE_API_KEY: ci-local-test-key
+      GIGAFREE_GATEWAY_STATE: off
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build and start proxy
+        run: |
+          go build -o /tmp/gigafree ./cmd/gigafree
+          /tmp/gigafree > /tmp/gigafree.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS -H "Authorization: Bearer $GIGAFREE_API_KEY" http://127.0.0.1:18080/v1/models > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/gigafree.log
+          exit 1
+      - name: Exercise models
+        run: python3 scripts/stress_models.py
+      - name: Show proxy logs on failure
+        if: failure()
+        run: cat /tmp/gigafree.log
