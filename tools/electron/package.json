@@ -1,0 +1,9 @@
+{
+  "name": "gigafree-electron-runtime",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned Electron runtime for future gateway transport development",
+  "dependencies": {
+    "electron": "45.8.2"
+  }
+}

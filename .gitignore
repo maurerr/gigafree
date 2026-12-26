@@ -6,3 +6,4 @@
 /gigaproxy
 *.test
 *.AppImage
+/tools/electron/node_modules/

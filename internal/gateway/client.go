@@ -82,6 +82,7 @@ type Client struct {
 	proxy    string
 	http     *http.Client
 	reg      *http.Client
+	electron *electronTransport
 
 	mu                sync.Mutex
 	regMu             sync.Mutex
@@ -664,8 +665,9 @@ func (c *Client) setCommonHeaders(req *http.Request, auth bool) {
 
 // transport injects auth/headers, rewrites the host and handles failover.
 type transport struct {
-	c    *Client
-	base *http.Transport
+	c        *Client
+	base     *http.Transport
+	override http.RoundTripper
 }
 
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -757,6 +759,9 @@ func (t *transport) attempt(req *http.Request, base string) (*http.Response, err
 		if r.Header.Get("X-Request-ID") == "" {
 			r.Header.Set("X-Request-ID", newUUID())
 		}
+	}
+	if t.override != nil {
+		return t.override.RoundTrip(r)
 	}
 	return t.base.RoundTrip(r)
 }
