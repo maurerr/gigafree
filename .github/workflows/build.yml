@@ -3,7 +3,7 @@ name: Build binaries
 on:
   push:
     branches:
-      - fix/http1-alpn
+      - ci/build-binaries
   workflow_dispatch:
 
 permissions:
