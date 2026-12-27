@@ -48,6 +48,10 @@ type Config struct {
 	RequestTimeout     time.Duration
 	UploadTimeout      time.Duration
 	MaxBodyBytes       int64
+	// RateLimitPerMinute caps requests per client IP per minute on the API
+	// routes (/health exempt). Load defaults it to 60; 0 disables, which is
+	// also the zero value for hand-built configs.
+	RateLimitPerMinute int
 	Debug              bool
 	InlineImages       bool
 	// StaticToken, when set, is used verbatim as the upstream bearer instead of
@@ -83,17 +87,18 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg := &Config{
-		Addr:           envDual("GIGAFREE_ADDR", "GIGAPROXY_ADDR", ":8080"),
-		BaseURL:        strings.TrimRight(env("GIGACHAT_BASE_URL", DefaultBaseURL), "/"),
-		OAuthURL:       env("GIGACHAT_OAUTH_URL", DefaultOAuthURL),
-		Scope:          env("GIGACHAT_SCOPE", "GIGACHAT_API_PERS"),
-		UserAgent:      strings.TrimSpace(os.Getenv("GIGACHAT_USER_AGENT")),
-		CAFile:         os.Getenv("GIGACHAT_CA_FILE"),
-		DefaultModel:   envDual("GIGAFREE_DEFAULT_MODEL", "GIGAPROXY_DEFAULT_MODEL", DefaultModel),
-		RequestTimeout: durationEnvDual("GIGAFREE_REQUEST_TIMEOUT", "GIGAPROXY_REQUEST_TIMEOUT", 5*time.Minute),
-		UploadTimeout:  durationEnvDual("GIGAFREE_UPLOAD_TIMEOUT", "GIGAPROXY_UPLOAD_TIMEOUT", 90*time.Second),
-		MaxBodyBytes:   int64EnvDual("GIGAFREE_MAX_BODY_BYTES", "GIGAPROXY_MAX_BODY_BYTES", 32<<20),
-		Debug:          boolEnvDual("GIGAFREE_DEBUG", "GIGAPROXY_DEBUG"),
+		Addr:               envDual("GIGAFREE_ADDR", "GIGAPROXY_ADDR", ":8080"),
+		BaseURL:            strings.TrimRight(env("GIGACHAT_BASE_URL", DefaultBaseURL), "/"),
+		OAuthURL:           env("GIGACHAT_OAUTH_URL", DefaultOAuthURL),
+		Scope:              env("GIGACHAT_SCOPE", "GIGACHAT_API_PERS"),
+		UserAgent:          strings.TrimSpace(os.Getenv("GIGACHAT_USER_AGENT")),
+		CAFile:             os.Getenv("GIGACHAT_CA_FILE"),
+		DefaultModel:       envDual("GIGAFREE_DEFAULT_MODEL", "GIGAPROXY_DEFAULT_MODEL", DefaultModel),
+		RequestTimeout:     durationEnvDual("GIGAFREE_REQUEST_TIMEOUT", "GIGAPROXY_REQUEST_TIMEOUT", 5*time.Minute),
+		UploadTimeout:      durationEnvDual("GIGAFREE_UPLOAD_TIMEOUT", "GIGAPROXY_UPLOAD_TIMEOUT", 90*time.Second),
+		MaxBodyBytes:       int64EnvDual("GIGAFREE_MAX_BODY_BYTES", "GIGAPROXY_MAX_BODY_BYTES", 32<<20),
+		RateLimitPerMinute: int(int64EnvDual("GIGAFREE_RATE_LIMIT_PER_MIN", "GIGAPROXY_RATE_LIMIT_PER_MIN", 60)),
+		Debug:              boolEnvDual("GIGAFREE_DEBUG", "GIGAPROXY_DEBUG"),
 	}
 	cfg.InsecureSkipVerify = boolEnv("GIGACHAT_INSECURE_SKIP_VERIFY")
 	cfg.InlineImages = true

@@ -72,7 +72,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/embeddings", s.auth(s.handleUnsupported("embeddings")))
 	mux.HandleFunc("/v1/images/generations", s.auth(s.handleUnsupported("images")))
 	mux.HandleFunc("/v1/completions", s.auth(s.handleUnsupported("completions")))
-	return withRecovery(s.logger, mux)
+	return withRecovery(s.logger, newRateLimiter(s.cfg.RateLimitPerMinute).wrap(mux))
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -95,10 +95,10 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		code = http.StatusServiceUnavailable
 		s.logger.Printf("health: token check failed: %v", err)
 	}
+	// Public endpoint: status only. Upstream URL and uptime are not
+	// disclosed to unauthenticated callers.
 	writeJSON(w, code, map[string]interface{}{
-		"status":   status,
-		"uptime":   time.Since(s.started).Round(time.Second).String(),
-		"upstream": s.cfg.BaseURL,
+		"status": status,
 	})
 }
 

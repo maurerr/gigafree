@@ -3,7 +3,6 @@ package api
 import (
 	"bufio"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -289,7 +288,10 @@ func TestHealthReportsStatus(t *testing.T) {
 	if body["status"] != "ok" {
 		t.Fatalf("status field = %v", body["status"])
 	}
-	if fmt.Sprint(body["upstream"]) != upstream.URL {
-		t.Fatalf("upstream = %v", body["upstream"])
+	if _, leaked := body["upstream"]; leaked {
+		t.Fatalf("health must not disclose upstream: %v", body)
+	}
+	if _, leaked := body["uptime"]; leaked {
+		t.Fatalf("health must not disclose uptime: %v", body)
 	}
 }
