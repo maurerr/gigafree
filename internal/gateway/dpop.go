@@ -48,15 +48,21 @@ func (k *keypair) publicJWK() jwk {
 	return jwk{
 		Kty: "EC",
 		Crv: "P-256",
-		X:   b64(k.priv.PublicKey.X.Bytes()),
-		Y:   b64(k.priv.PublicKey.Y.Bytes()),
+		X:   b64fixed(k.priv.PublicKey.X, 32),
+		Y:   b64fixed(k.priv.PublicKey.Y, 32),
 	}
 }
 
 func (k *keypair) privateJWK() jwk {
 	pub := k.publicJWK()
-	pub.D = b64(k.priv.D.Bytes())
+	pub.D = b64fixed(k.priv.D, 32)
 	return pub
+}
+
+func b64fixed(n *big.Int, size int) string {
+	buf := make([]byte, size)
+	n.FillBytes(buf)
+	return b64(buf)
 }
 
 // loadOrCreateKeypair reads a persisted private JWK, generating one on first
