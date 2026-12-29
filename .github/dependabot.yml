@@ -1,0 +1,19 @@
+# Dependabot: keep GitHub Actions pins up to date (weekly PRs).
+# The build workflow lives on ci/build-binaries (main has no workflows),
+# so target that branch; deploy/fly and harden/rate-limit-health copies
+# need the same bump applied manually.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: ci/build-binaries
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
