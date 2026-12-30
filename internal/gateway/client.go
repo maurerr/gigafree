@@ -82,6 +82,7 @@ type Client struct {
 	proxy    string
 	http     *http.Client
 	reg      *http.Client
+	electron *electronTransport
 
 	mu                sync.Mutex
 	regMu             sync.Mutex
@@ -134,6 +135,13 @@ func New(opts Options) *Client {
 	clientTransport.DisableCompression = true
 	clientTransport.ForceAttemptHTTP2 = false
 	clientTransport.TLSNextProto = make(map[string]func(string, *tls.Conn) http.RoundTripper)
+	// Pin ALPN to http/1.1. Without an explicit TLSClientConfig, Go still
+	// offers h2 in the ClientHello even with HTTP/2 disabled above; when
+	// the transport dials TLS itself (e.g. ProxyFromEnvironment is set, so
+	// DialTLSContext is bypassed) a gateway that selects h2 then speaks
+	// HTTP/2 to an HTTP/1.x parser ("malformed HTTP response" SETTINGS
+	// frame). The uTLS path already offers only http/1.1.
+	clientTransport.TLSClientConfig = &tls.Config{NextProtos: []string{"http/1.1"}}
 	clientTransport.DialTLSContext = c.dialTLSContext
 	tr := &transport{c: c, base: clientTransport}
 	c.http = &http.Client{Transport: tr}
@@ -657,8 +665,9 @@ func (c *Client) setCommonHeaders(req *http.Request, auth bool) {
 
 // transport injects auth/headers, rewrites the host and handles failover.
 type transport struct {
-	c    *Client
-	base *http.Transport
+	c        *Client
+	base     *http.Transport
+	override http.RoundTripper
 }
 
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -750,6 +759,9 @@ func (t *transport) attempt(req *http.Request, base string) (*http.Response, err
 		if r.Header.Get("X-Request-ID") == "" {
 			r.Header.Set("X-Request-ID", newUUID())
 		}
+	}
+	if t.override != nil {
+		return t.override.RoundTrip(r)
 	}
 	return t.base.RoundTrip(r)
 }

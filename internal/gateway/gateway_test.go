@@ -344,6 +344,22 @@ func TestExpiredProofLearnsServerClock(t *testing.T) {
 	}
 }
 
+func TestProofJWKCoordinatesArePadded(t *testing.T) {
+	k := &keypair{priv: &ecdsa.PrivateKey{
+		PublicKey: ecdsa.PublicKey{Curve: elliptic.P256(), X: big.NewInt(1), Y: big.NewInt(2)},
+		D:         big.NewInt(3),
+	}}
+	j := k.publicJWK()
+	x, err := unb64(j.X)
+	if err != nil || len(x) != 32 {
+		t.Fatalf("x len = %d, %v", len(x), err)
+	}
+	y, err := unb64(j.Y)
+	if err != nil || len(y) != 32 {
+		t.Fatalf("y len = %d, %v", len(y), err)
+	}
+}
+
 func itoa(v int64) string { return strconv.FormatInt(v, 10) }
 
 // fingerprintFromProof rebuilds sha256(0x04||x||y) from the JWK in a DPoP
